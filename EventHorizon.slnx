@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EventHorizon.Api/EventHorizon.Api.csproj" />
+    <Project Path="src/EventHorizon.Application/EventHorizon.Application.csproj" />
+    <Project Path="src/EventHorizon.Domain/EventHorizon.Domain.csproj" />
+    <Project Path="src/EventHorizon.Infrastructure/EventHorizon.Infrastructure.csproj" />
+    <Project Path="src/EventHorizon.Worker/EventHorizon.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EventHorizon.UnitTests/EventHorizon.UnitTests.csproj" />
+  </Folder>
+</Solution>
