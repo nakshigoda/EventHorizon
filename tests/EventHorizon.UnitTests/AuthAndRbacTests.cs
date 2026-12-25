@@ -50,6 +50,22 @@ public sealed class AuthAndRbacTests
                     ["Database:Provider"] = "Sqlite",
                     ["ConnectionStrings:DefaultConnection"] = $"Data Source={_dbPath}"
                 };
+                if (_environmentName == "Development")
+                {
+                    dict["DemoAuth:Enabled"] = "true";
+                    dict["DemoAuth:Users:0:Username"] = "admin";
+                    dict["DemoAuth:Users:0:DisplayName"] = "Test Admin";
+                    dict["DemoAuth:Users:0:Password"] = "EventHorizon#Admin2026!";
+                    dict["DemoAuth:Users:0:Role"] = "Admin";
+                    dict["DemoAuth:Users:1:Username"] = "analyst";
+                    dict["DemoAuth:Users:1:DisplayName"] = "Test Analyst";
+                    dict["DemoAuth:Users:1:Password"] = "EventHorizon#Analyst2026!";
+                    dict["DemoAuth:Users:1:Role"] = "SecurityAnalyst";
+                    dict["DemoAuth:Users:2:Username"] = "viewer";
+                    dict["DemoAuth:Users:2:DisplayName"] = "Test Viewer";
+                    dict["DemoAuth:Users:2:Password"] = "EventHorizon#Viewer2026!";
+                    dict["DemoAuth:Users:2:Role"] = "Viewer";
+                }
                 foreach (var kvp in _extraConfig)
                 {
                     dict[kvp.Key] = kvp.Value;
@@ -415,7 +431,7 @@ public sealed class AuthAndRbacTests
     [Fact]
     public async Task ProductionEnvironment_AutoMigratesAndBootstrapsInitialAdminOnce()
     {
-        // Short password (<12 chars) must be ignored
+        // Short password (<8 chars) must be ignored
         using (var weakFactory = new IsolatedAuthFactory("Production", new Dictionary<string, string?>
         {
             ["EVENTHORIZON_BOOTSTRAP_ADMIN_USERNAME"] = "prod.root",
@@ -432,11 +448,13 @@ public sealed class AuthAndRbacTests
             Assert.NotEmpty(await db.DetectionRules.ToListAsync());
         }
 
-        // Valid >=12 char password bootstraps exactly one Admin on startup
+        // Valid >=8 char passwords bootstrap Admin + optional Analyst/Viewer on startup
         using var factory = new IsolatedAuthFactory("Production", new Dictionary<string, string?>
         {
             ["EVENTHORIZON_BOOTSTRAP_ADMIN_USERNAME"] = "prod.root",
-            ["EVENTHORIZON_BOOTSTRAP_ADMIN_PASSWORD"] = "ProductionRoot#2026!"
+            ["EVENTHORIZON_BOOTSTRAP_ADMIN_PASSWORD"] = "admin@123",
+            ["EVENTHORIZON_BOOTSTRAP_ANALYST_PASSWORD"] = "analyst@123",
+            ["EVENTHORIZON_BOOTSTRAP_VIEWER_PASSWORD"] = "viewer@123"
         });
 
         using var httpsClient = factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -447,7 +465,7 @@ public sealed class AuthAndRbacTests
         var loginRes = await httpsClient.PostAsJsonAsync("/api/auth/login", new
         {
             username = "prod.root",
-            password = "ProductionRoot#2026!"
+            password = "admin@123"
         });
         Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
         var user = await loginRes.Content.ReadFromJsonAsync<AuthUserDto>(ApiJsonOptions);
@@ -461,7 +479,7 @@ public sealed class AuthAndRbacTests
             var seeder = scope.ServiceProvider.GetRequiredService<IInitialAdminSeeder>();
             await seeder.EnsureInitialAdminAsync();
             var db = scope.ServiceProvider.GetRequiredService<EventHorizonDbContext>();
-            Assert.Single(await db.Users.ToListAsync());
+            Assert.Equal(3, await db.Users.CountAsync());
         }
     }
 }

@@ -23,40 +23,76 @@ public sealed class InitialAdminSeeder(
         if (await dbContext.Users.AnyAsync(cancellationToken))
             return;
 
-        var password = configuration["EVENTHORIZON_BOOTSTRAP_ADMIN_PASSWORD"];
-        if (string.IsNullOrWhiteSpace(password))
-            return;
+        var added = 0;
 
-        if (password.Length < 12)
+        added += TryAddUser(
+            defaultUsername: "admin",
+            usernameKey: "EVENTHORIZON_BOOTSTRAP_ADMIN_USERNAME",
+            displayNameKey: "EVENTHORIZON_BOOTSTRAP_ADMIN_DISPLAY_NAME",
+            defaultDisplayName: "System Administrator",
+            passwordKey: "EVENTHORIZON_BOOTSTRAP_ADMIN_PASSWORD",
+            role: UserRole.Admin);
+
+        added += TryAddUser(
+            defaultUsername: "analyst",
+            usernameKey: "EVENTHORIZON_BOOTSTRAP_ANALYST_USERNAME",
+            displayNameKey: "EVENTHORIZON_BOOTSTRAP_ANALYST_DISPLAY_NAME",
+            defaultDisplayName: "Security Analyst",
+            passwordKey: "EVENTHORIZON_BOOTSTRAP_ANALYST_PASSWORD",
+            role: UserRole.SecurityAnalyst);
+
+        added += TryAddUser(
+            defaultUsername: "viewer",
+            usernameKey: "EVENTHORIZON_BOOTSTRAP_VIEWER_USERNAME",
+            displayNameKey: "EVENTHORIZON_BOOTSTRAP_VIEWER_DISPLAY_NAME",
+            defaultDisplayName: "Audit Viewer",
+            passwordKey: "EVENTHORIZON_BOOTSTRAP_VIEWER_PASSWORD",
+            role: UserRole.Viewer);
+
+        if (added > 0)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Bootstrapped {Count} initial user account(s) on empty database.", added);
+        }
+    }
+
+    private int TryAddUser(
+        string defaultUsername,
+        string usernameKey,
+        string displayNameKey,
+        string defaultDisplayName,
+        string passwordKey,
+        UserRole role)
+    {
+        var password = configuration[passwordKey];
+        if (string.IsNullOrWhiteSpace(password))
+            return 0;
+
+        if (password.Length < 8)
         {
             logger.LogWarning(
-                "EVENTHORIZON_BOOTSTRAP_ADMIN_PASSWORD is shorter than 12 characters; skipping initial admin bootstrap.");
-            return;
+                "{PasswordKey} is shorter than 8 characters; skipping bootstrap for {Role}.",
+                passwordKey,
+                role);
+            return 0;
         }
 
-        var rawUsername = configuration["EVENTHORIZON_BOOTSTRAP_ADMIN_USERNAME"];
-        var username = string.IsNullOrWhiteSpace(rawUsername) ? "admin" : rawUsername.Trim();
+        var rawUsername = configuration[usernameKey];
+        var username = string.IsNullOrWhiteSpace(rawUsername) ? defaultUsername : rawUsername.Trim();
 
-        var rawDisplayName = configuration["EVENTHORIZON_BOOTSTRAP_ADMIN_DISPLAY_NAME"];
-        var displayName = string.IsNullOrWhiteSpace(rawDisplayName)
-            ? "System Administrator"
-            : rawDisplayName.Trim();
+        var rawDisplayName = configuration[displayNameKey];
+        var displayName = string.IsNullOrWhiteSpace(rawDisplayName) ? defaultDisplayName : rawDisplayName.Trim();
 
-        var admin = new AppUser
+        var user = new AppUser
         {
             Username = username,
             DisplayName = displayName,
-            Role = UserRole.Admin,
+            Role = role,
             IsActive = true,
             CreatedAt = DateTimeOffset.UtcNow
         };
-        admin.PasswordHash = passwordHasher.HashPassword(admin, password);
-
-        dbContext.Users.Add(admin);
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        logger.LogInformation(
-            "Bootstrapped initial administrator account '{Username}' on empty database.",
-            username);
+        user.PasswordHash = passwordHasher.HashPassword(user, password);
+        dbContext.Users.Add(user);
+        return 1;
     }
 }

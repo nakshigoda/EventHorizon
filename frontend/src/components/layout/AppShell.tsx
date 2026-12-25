@@ -159,7 +159,7 @@ export function AppShell({
   const issueQueueCount = (overview?.failedEvents ?? 0) + (overview?.deadLetteredEvents ?? 0);
 
   const renderSidebarContent = () => (
-    <div className="flex h-full flex-col justify-between bg-[#17121B] text-[#E9E1E8]">
+    <div className="flex h-full flex-col justify-between overflow-y-auto bg-[#17121B] text-[#E9E1E8]">
       <div>
         {/* Brand Colophon */}
         <div className="border-b border-[#2D2132] px-5 py-6">
@@ -405,6 +405,19 @@ export function AppShell({
                   Submit Event
                 </Button>
               )}
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={onLogout}
+                title={`Signed in as ${currentUser.username} (${currentUser.role}) — Sign out to switch roles`}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">
+                  {currentUser.username} · Switch User
+                </span>
+                <span className="sm:hidden">Sign Out</span>
+              </Button>
             </div>
           </div>
 

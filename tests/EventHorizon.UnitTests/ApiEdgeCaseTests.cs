@@ -38,7 +38,12 @@ public sealed class ApiEdgeCaseTests
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["Database:Provider"] = "Sqlite",
-                    ["ConnectionStrings:DefaultConnection"] = $"Data Source={DbPath}"
+                    ["ConnectionStrings:DefaultConnection"] = $"Data Source={DbPath}",
+                    ["DemoAuth:Enabled"] = "true",
+                    ["DemoAuth:Users:0:Username"] = "admin",
+                    ["DemoAuth:Users:0:DisplayName"] = "Test Admin",
+                    ["DemoAuth:Users:0:Password"] = "EventHorizon#Admin2026!",
+                    ["DemoAuth:Users:0:Role"] = "Admin"
                 });
             });
         }

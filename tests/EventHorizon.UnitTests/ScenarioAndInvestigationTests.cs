@@ -40,7 +40,16 @@ public sealed class ScenarioAndInvestigationTests
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["Database:Provider"] = "Sqlite",
-                    ["ConnectionStrings:DefaultConnection"] = $"Data Source={_dbPath}"
+                    ["ConnectionStrings:DefaultConnection"] = $"Data Source={_dbPath}",
+                    ["DemoAuth:Enabled"] = "true",
+                    ["DemoAuth:Users:0:Username"] = "admin",
+                    ["DemoAuth:Users:0:DisplayName"] = "Test Admin",
+                    ["DemoAuth:Users:0:Password"] = "EventHorizon#Admin2026!",
+                    ["DemoAuth:Users:0:Role"] = "Admin",
+                    ["DemoAuth:Users:1:Username"] = "analyst",
+                    ["DemoAuth:Users:1:DisplayName"] = "Test Analyst",
+                    ["DemoAuth:Users:1:Password"] = "EventHorizon#Analyst2026!",
+                    ["DemoAuth:Users:1:Role"] = "SecurityAnalyst"
                 });
             });
         }
