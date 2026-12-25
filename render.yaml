@@ -2,14 +2,10 @@ services:
   - type: web
     name: eventhorizon-api
     runtime: docker
-    plan: starter
+    plan: free
     region: oregon
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/dashboard/status
-    disk:
-      name: eventhorizon-sqlite-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
