@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IDetectionContextProvider, EfDetectionContextProvider>();
         services.AddScoped<IDetectionRuleSeeder, DetectionRuleSeeder>();
         services.AddScoped<IDevelopmentUserSeeder, DevelopmentUserSeeder>();
+        services.AddScoped<IInitialAdminSeeder, InitialAdminSeeder>();
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();

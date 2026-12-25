@@ -411,4 +411,57 @@ public sealed class AuthAndRbacTests
             Assert.Equal("admin", updatedCfg.UpdatedBy);
         }
     }
+
+    [Fact]
+    public async Task ProductionEnvironment_AutoMigratesAndBootstrapsInitialAdminOnce()
+    {
+        // Short password (<12 chars) must be ignored
+        using (var weakFactory = new IsolatedAuthFactory("Production", new Dictionary<string, string?>
+        {
+            ["EVENTHORIZON_BOOTSTRAP_ADMIN_USERNAME"] = "prod.root",
+            ["EVENTHORIZON_BOOTSTRAP_ADMIN_PASSWORD"] = "short"
+        }))
+        {
+            using var client = weakFactory.CreateClient();
+            var status = await client.GetAsync("/api/dashboard/status");
+            Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+
+            using var scope = weakFactory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<EventHorizonDbContext>();
+            Assert.Empty(await db.Users.ToListAsync());
+            Assert.NotEmpty(await db.DetectionRules.ToListAsync());
+        }
+
+        // Valid >=12 char password bootstraps exactly one Admin on startup
+        using var factory = new IsolatedAuthFactory("Production", new Dictionary<string, string?>
+        {
+            ["EVENTHORIZON_BOOTSTRAP_ADMIN_USERNAME"] = "prod.root",
+            ["EVENTHORIZON_BOOTSTRAP_ADMIN_PASSWORD"] = "ProductionRoot#2026!"
+        });
+
+        using var httpsClient = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+
+        var loginRes = await httpsClient.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = "prod.root",
+            password = "ProductionRoot#2026!"
+        });
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+        var user = await loginRes.Content.ReadFromJsonAsync<AuthUserDto>(ApiJsonOptions);
+        Assert.NotNull(user);
+        Assert.Equal("prod.root", user.Username);
+        Assert.Equal(UserRole.Admin, user.Role);
+
+        // Re-running seeder when Users is non-empty is a no-op
+        using (var scope = factory.Services.CreateScope())
+        {
+            var seeder = scope.ServiceProvider.GetRequiredService<IInitialAdminSeeder>();
+            await seeder.EnsureInitialAdminAsync();
+            var db = scope.ServiceProvider.GetRequiredService<EventHorizonDbContext>();
+            Assert.Single(await db.Users.ToListAsync());
+        }
+    }
 }

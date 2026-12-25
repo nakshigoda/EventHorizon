@@ -7,6 +7,7 @@ using EventHorizon.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -91,6 +92,13 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole("Admin"));
 });
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:5173", "http://localhost:4173"];
 
@@ -108,24 +116,39 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+}
 
-    try
+try
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<EventHorizonDbContext>();
+    if (app.Configuration.GetValue("Database:AutoMigrate", true))
     {
-        using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<EventHorizonDbContext>();
-        if (await db.Database.CanConnectAsync() &&
-            !(await db.Database.GetPendingMigrationsAsync()).Any())
+        await db.Database.MigrateAsync();
+    }
+
+    if (await db.Database.CanConnectAsync() &&
+        !(await db.Database.GetPendingMigrationsAsync()).Any())
+    {
+        var ruleSeeder = scope.ServiceProvider.GetRequiredService<IDetectionRuleSeeder>();
+        await ruleSeeder.EnsureDefaultRulesAsync();
+
+        if (app.Environment.IsDevelopment())
         {
             var userSeeder = scope.ServiceProvider.GetRequiredService<IDevelopmentUserSeeder>();
             await userSeeder.SeedDevelopmentUsersAsync();
         }
-    }
-    catch
-    {
-        // Database may not be migrated yet (e.g., during initial design-time or isolated test startup).
+
+        var initialAdminSeeder = scope.ServiceProvider.GetRequiredService<IInitialAdminSeeder>();
+        await initialAdminSeeder.EnsureInitialAdminAsync();
     }
 }
+catch
+{
+    // Database may not be available during design-time tooling.
+}
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseCors("FrontendPolicy");
 app.UseAuthentication();

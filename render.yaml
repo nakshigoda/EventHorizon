@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: eventhorizon-api
+    runtime: docker
+    plan: starter
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/dashboard/status
+    disk:
+      name: eventhorizon-sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: EVENTHORIZON_DB_PROVIDER
+        value: Sqlite
+      - key: EVENTHORIZON_CONNECTION_STRING
+        value: Data Source=/var/data/eventhorizon.db
+      - key: EVENTHORIZON_BOOTSTRAP_ADMIN_USERNAME
+        value: admin
+      - key: EVENTHORIZON_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: Cors__AllowedOrigins__0
+        sync: false
